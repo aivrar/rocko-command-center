@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; font-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Rocko Command Center</title>
+  <link rel="stylesheet" href="styles.css">
+  <script type="module" src="app.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-mark" aria-hidden="true"></span>
+      <h1>Command Center</h1>
+    </div>
+    <label class="sr-only" for="project-select">Project</label>
+    <select id="project-select" class="control project-select"></select>
+    <button id="new-project" type="button" class="btn ghost">New project</button>
+    <span class="spacer"></span>
+    <span id="connection" class="connection" role="status">Connecting…</span>
+    <button id="open-palette" type="button" class="btn ghost" aria-keyshortcuts="Control+K">Commands <kbd>Ctrl K</kbd></button>
+    <button id="new-task" type="button" class="btn primary" aria-keyshortcuts="C">New task <kbd>C</kbd></button>
+  </header>
+
+  <section id="sprint-tape" class="tape" aria-label="Active sprint"></section>
+
+  <nav class="views" aria-label="Views">
+    <button type="button" data-view="board" aria-keyshortcuts="1">Board <kbd>1</kbd></button>
+    <button type="button" data-view="sprint" aria-keyshortcuts="2">Sprint <kbd>2</kbd></button>
+    <button type="button" data-view="okrs" aria-keyshortcuts="3">Objectives <kbd>3</kbd></button>
+    <button type="button" data-view="ops" aria-keyshortcuts="4">Ops <kbd>4</kbd></button>
+  </nav>
+
+  <div id="filters" class="filters" role="search">
+    <label class="sr-only" for="filter-text">Search tasks</label>
+    <input id="filter-text" class="control" type="search" placeholder="Search tasks  ( / )" maxlength="120" autocomplete="off">
+    <label class="sr-only" for="filter-priority">Priority</label>
+    <select id="filter-priority" class="control">
+      <option value="">Any priority</option>
+      <option value="urgent">Urgent</option>
+      <option value="high">High</option>
+      <option value="medium">Medium</option>
+      <option value="low">Low</option>
+    </select>
+    <label class="sr-only" for="filter-assignee">Assignee</label>
+    <select id="filter-assignee" class="control"></select>
+    <span id="filter-count" class="meta" aria-live="polite"></span>
+    <button id="refresh" type="button" class="btn ghost" aria-keyshortcuts="R">Refresh <kbd>R</kbd></button>
+  </div>
+
+  <div id="banner" class="banner" role="alert" hidden>
+    <span id="banner-text"></span>
+    <button id="banner-close" type="button" class="btn ghost">Dismiss</button>
+  </div>
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <main id="main" tabindex="-1" aria-busy="true">
+    <p class="loading">Loading workspace…</p>
+  </main>
+
+  <dialog id="dialog" class="dialog" aria-labelledby="dialog-title"></dialog>
+</body>
+</html>

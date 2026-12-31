@@ -1,0 +1,1157 @@
+{
+ "schema_version": 1,
+ "app_id": "rocko-command-center",
+ "name": "Rocko Command Center",
+ "version": "0.1.0",
+ "description": "Keyboard-first daily operations HQ: projects, Kanban, sprints, OKRs, focus timeboxes, dependency audits and standup digests.",
+ "tier": 2,
+ "uses_rocko_components": [],
+ "isolate_from_shared": true,
+ "python": {"version": "3.14.7", "entrypoint": "src/main.py", "requirements": [], "allow_source_builds": false},
+ "resources": {"gpu": false, "min_vram_mb": 0, "max_timeout_seconds": 300},
+ "ui": {"entrypoint": "ui/index.html"},
+ "permissions": ["data.read", "data.write", "workspace.write"],
+ "tools": [
+  {
+   "name": "project_list",
+   "description": "List projects with task counts by status, active sprint and revision.",
+   "handler": "python",
+   "permissions": ["data.read"],
+   "input_schema": {"type": "object", "properties": {}, "additionalProperties": false},
+   "output_schema": {
+    "type": "object",
+    "properties": {
+     "ok": {"type": "boolean"},
+     "error": {
+      "type": "object",
+      "properties": {"code": {"type": "string"}, "message": {"type": "string"}},
+      "additionalProperties": false
+     },
+     "truncated": {"type": "boolean"},
+     "current_revision": {"type": "integer"},
+     "projects": {
+      "type": "array",
+      "maxItems": 2048,
+      "items": {
+       "type": "object",
+       "properties": {
+        "project_id": {"type": "string"},
+        "name": {"type": "string"},
+        "description": {"type": "string"},
+        "target_date": {"type": "string"},
+        "revision": {"type": "integer"},
+        "task_total": {"type": "integer"},
+        "counts": {
+         "type": "object",
+         "properties": {
+          "backlog": {"type": "integer"},
+          "todo": {"type": "integer"},
+          "in_progress": {"type": "integer"},
+          "review": {"type": "integer"},
+          "done": {"type": "integer"},
+          "blocked": {"type": "integer"}
+         },
+         "additionalProperties": false
+        },
+        "active_sprint_id": {"type": "string"},
+        "active_sprint_name": {"type": "string"}
+       },
+       "additionalProperties": false
+      }
+     },
+     "total": {"type": "integer"},
+     "workspace_revision": {"type": "integer"}
+    },
+    "additionalProperties": false,
+    "required": ["ok"]
+   }
+  },
+  {
+   "name": "project_create",
+   "description": "Create a project with a key prefix, description and target date; it becomes active.",
+   "handler": "python",
+   "permissions": ["data.read", "data.write"],
+   "input_schema": {
+    "type": "object",
+    "properties": {
+     "name": {"type": "string", "maxLength": 80},
+     "key": {"type": "string", "maxLength": 8, "description": "2-8 letters/digits, starting with a letter."},
+     "description": {"type": "string", "maxLength": 1000},
+     "target_date": {"type": "string", "maxLength": 10, "description": "YYYY-MM-DD, or empty to clear."},
+     "actor": {"type": "string", "maxLength": 40, "description": "Who is acting, e.g. human or a role name."},
+     "expected_revision": {"type": "integer", "minimum": 1, "maximum": 1000000000, "description": "Workspace revision."}
+    },
+    "additionalProperties": false,
+    "required": ["name", "key"]
+   },
+   "output_schema": {
+    "type": "object",
+    "properties": {
+     "ok": {"type": "boolean"},
+     "error": {
+      "type": "object",
+      "properties": {"code": {"type": "string"}, "message": {"type": "string"}},
+      "additionalProperties": false
+     },
+     "truncated": {"type": "boolean"},
+     "current_revision": {"type": "integer"},
+     "project": {
+      "type": "object",
+      "properties": {
+       "project_id": {"type": "string"},
+       "name": {"type": "string"},
+       "description": {"type": "string"},
+       "target_date": {"type": "string"},
+       "revision": {"type": "integer"},
+       "task_total": {"type": "integer"},
+       "counts": {
+        "type": "object",
+        "properties": {
+         "backlog": {"type": "integer"},
+         "todo": {"type": "integer"},
+         "in_progress": {"type": "integer"},
+         "review": {"type": "integer"},
+         "done": {"type": "integer"},
+         "blocked": {"type": "integer"}
+        },
+        "additionalProperties": false
+       },
+       "active_sprint_id": {"type": "string"},
+       "active_sprint_name": {"type": "string"}
+      },
+      "additionalProperties": false
+     },
+     "revision": {"type": "integer"},
+     "workspace_revision": {"type": "integer"}
+    },
+    "additionalProperties": false,
+    "required": ["ok"]
+   }
+  },
+  {
+   "name": "project_get",
+   "description": "Get one project's tasks (with excerpts), sprints, OKRs, recent timeboxes and revision.",
+   "handler": "python",
+   "permissions": ["data.read"],
+   "input_schema": {
+    "type": "object",
+    "properties": {
+     "project_id": {
+      "type": "string",
+      "maxLength": 8,
+      "description": "Project key, e.g. RCK. Defaults to the active project."
+     }
+    },
+    "additionalProperties": false
+   },
+   "output_schema": {
+    "type": "object",
+    "properties": {
+     "ok": {"type": "boolean"},
+     "error": {
+      "type": "object",
+      "properties": {"code": {"type": "string"}, "message": {"type": "string"}},
+      "additionalProperties": false
+     },
+     "truncated": {"type": "boolean"},
+     "current_revision": {"type": "integer"},
+     "project": {
+      "type": "object",
+      "properties": {
+       "project_id": {"type": "string"},
+       "name": {"type": "string"},
+       "description": {"type": "string"},
+       "target_date": {"type": "string"},
+       "revision": {"type": "integer"},
+       "task_total": {"type": "integer"},
+       "counts": {
+        "type": "object",
+        "properties": {
+         "backlog": {"type": "integer"},
+         "todo": {"type": "integer"},
+         "in_progress": {"type": "integer"},
+         "review": {"type": "integer"},
+         "done": {"type": "integer"},
+         "blocked": {"type": "integer"}
+        },
+        "additionalProperties": false
+       },
+       "active_sprint_id": {"type": "string"},
+       "active_sprint_name": {"type": "string"}
+      },
+      "additionalProperties": false
+     },
+     "tasks": {
+      "type": "array",
+      "maxItems": 2048,
+      "items": {
+       "type": "object",
+       "properties": {
+        "id": {"type": "string"},
+        "project_id": {"type": "string"},
+        "title": {"type": "string"},
+        "status": {"type": "string"},
+        "priority": {"type": "string"},
+        "assignee": {"type": "string"},
+        "estimate_pts": {"type": "integer"},
+        "due_date": {"type": "string"},
+        "sprint_id": {"type": "string"},
+        "updated_at": {"type": "string"},
+        "completed_on": {"type": "string"},
+        "tags": {"type": "array", "maxItems": 2048, "items": {"type": "string"}},
+        "depends_on": {"type": "array", "maxItems": 2048, "items": {"type": "string"}},
+        "blocked_by": {"type": "array", "maxItems": 2048, "items": {"type": "string"}},
+        "excerpt": {"type": "string"}
+       },
+       "additionalProperties": false
+      }
+     },
+     "total_tasks": {"type": "integer"},
+     "sprints": {
+      "type": "array",
+      "maxItems": 2048,
+      "items": {
+       "type": "object",
+       "properties": {
+        "sprint_id": {"type": "string"},
+        "name": {"type": "string"},
+        "goal": {"type": "string"},
+        "status": {"type": "string"},
+        "start_date": {"type": "string"},
+        "end_date": {"type": "string"},
+        "committed_pts": {"type": "integer"},
+        "completed_pts": {"type": "integer"},
+        "task_count": {"type": "integer"},
+        "burndown": {
+         "type": "array",
+         "maxItems": 2048,
+         "items": {
+          "type": "object",
+          "properties": {"date": {"type": "string"}, "ideal": {"type": "number"}, "remaining": {"type": "integer"}},
+          "additionalProperties": false
+         }
+        }
+       },
+       "additionalProperties": false
+      }
+     },
+     "objectives": {
+      "type": "array",
+      "maxItems": 2048,
+      "items": {
+       "type": "object",
+       "properties": {
+        "objective_id": {"type": "string"},
+        "title": {"type": "string"},
+        "description": {"type": "string"},
+        "period": {"type": "string"},
+        "progress_pct": {"type": "number"},
+        "key_results": {
+         "type": "array",
+         "maxItems": 2048,
+         "items": {
+          "type": "object",
+          "properties": {
+           "key_result_id": {"type": "string"},
+           "title": {"type": "string"},
+           "start_value": {"type": "number"},
+           "current_value": {"type": "number"},
+           "target_value": {"type": "number"},
+           "unit": {"type": "string"},
+           "progress_pct": {"type": "number"}
+          },
+          "additionalProperties": false
+         }
+        }
+       },
+       "additionalProperties": false
+      }
+     },
+     "timeboxes": {
+      "type": "array",
+      "maxItems": 2048,
+      "items": {
+       "type": "object",
+       "properties": {
+        "timebox_id": {"type": "integer"},
+        "task_id": {"type": "string"},
+        "minutes": {"type": "integer"},
+        "note": {"type": "string"},
+        "actor": {"type": "string"},
+        "day": {"type": "string"},
+        "logged_at": {"type": "string"}
+       },
+       "additionalProperties": false
+      }
+     },
+     "revision": {"type": "integer"},
+     "workspace_revision": {"type": "integer"}
+    },
+    "additionalProperties": false,
+    "required": ["ok"]
+   }
+  },
+  {
+   "name": "task_create",
+   "description": "Create a task with priority, estimate, due date, tags and dependencies.",
+   "handler": "python",
+   "permissions": ["data.read", "data.write"],
+   "input_schema": {
+    "type": "object",
+    "properties": {
+     "project_id": {
+      "type": "string",
+      "maxLength": 8,
+      "description": "Project key, e.g. RCK. Defaults to the active project."
+     },
+     "title": {"type": "string", "maxLength": 160},
+     "description": {"type": "string", "maxLength": 4000},
+     "status": {"type": "string", "enum": ["backlog", "todo", "in_progress", "review", "done", "blocked"]},
+     "priority": {"type": "string", "enum": ["urgent", "high", "medium", "low"]},
+     "assignee": {"type": "string", "maxLength": 60},
+     "tags": {"type": "array", "maxItems": 12, "items": {"type": "string", "maxLength": 32}},
+     "estimate_pts": {"type": "integer", "minimum": 0, "maximum": 100},
+     "due_date": {"type": "string", "maxLength": 10, "description": "YYYY-MM-DD, or empty to clear."},
+     "depends_on": {"type": "array", "maxItems": 32, "items": {"type": "string", "maxLength": 24}},
+     "actor": {"type": "string", "maxLength": 40, "description": "Who is acting, e.g. human or a role name."},
+     "expected_revision": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 1000000000,
+      "description": "Revision you last read; stale values are rejected."
+     }
+    },
+    "additionalProperties": false,
+    "required": ["title"]
+   },
+   "output_schema": {
+    "type": "object",
+    "properties": {
+     "ok": {"type": "boolean"},
+     "error": {
+      "type": "object",
+      "properties": {"code": {"type": "string"}, "message": {"type": "string"}},
+      "additionalProperties": false
+     },
+     "truncated": {"type": "boolean"},
+     "current_revision": {"type": "integer"},
+     "task": {
+      "type": "object",
+      "properties": {
+       "id": {"type": "string"},
+       "project_id": {"type": "string"},
+       "title": {"type": "string"},
+       "status": {"type": "string"},
+       "priority": {"type": "string"},
+       "assignee": {"type": "string"},
+       "estimate_pts": {"type": "integer"},
+       "due_date": {"type": "string"},
+       "sprint_id": {"type": "string"},
+       "updated_at": {"type": "string"},
+       "completed_on": {"type": "string"},
+       "tags": {"type": "array", "maxItems": 2048, "items": {"type": "string"}},
+       "depends_on": {"type": "array", "maxItems": 2048, "items": {"type": "string"}},
+       "blocked_by": {"type": "array", "maxItems": 2048, "items": {"type": "string"}},
+       "description": {"type": "string"}
+      },
+      "additionalProperties": false
+     },
+     "revision": {"type": "integer"}
+    },
+    "additionalProperties": false,
+    "required": ["ok"]
+   }
+  },
+  {
+   "name": "task_update",
+   "description": "Update fields, move status, edit dependencies, or delete a task.",
+   "handler": "python",
+   "permissions": ["data.read", "data.write"],
+   "input_schema": {
+    "type": "object",
+    "properties": {
+     "task_id": {"type": "string", "maxLength": 24},
+     "title": {"type": "string", "maxLength": 160},
+     "description": {"type": "string", "maxLength": 4000},
+     "status": {"type": "string", "enum": ["backlog", "todo", "in_progress", "review", "done", "blocked"]},
+     "priority": {"type": "string", "enum": ["urgent", "high", "medium", "low"]},
+     "assignee": {"type": "string", "maxLength": 60},
+     "tags": {"type": "array", "maxItems": 12, "items": {"type": "string", "maxLength": 32}},
+     "estimate_pts": {"type": "integer", "minimum": 0, "maximum": 100},
+     "due_date": {"type": "string", "maxLength": 10, "description": "YYYY-MM-DD, or empty to clear."},
+     "depends_on": {"type": "array", "maxItems": 32, "items": {"type": "string", "maxLength": 24}},
+     "add_depends_on": {"type": "array", "maxItems": 32, "items": {"type": "string", "maxLength": 24}},
+     "remove_depends_on": {"type": "array", "maxItems": 32, "items": {"type": "string", "maxLength": 24}},
+     "delete": {"type": "boolean"},
+     "actor": {"type": "string", "maxLength": 40, "description": "Who is acting, e.g. human or a role name."},
+     "expected_revision": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 1000000000,
+      "description": "Revision you last read; stale values are rejected."
+     }
+    },
+    "additionalProperties": false,
+    "required": ["task_id"]
+   },
+   "output_schema": {
+    "type": "object",
+    "properties": {
+     "ok": {"type": "boolean"},
+     "error": {
+      "type": "object",
+      "properties": {"code": {"type": "string"}, "message": {"type": "string"}},
+      "additionalProperties": false
+     },
+     "truncated": {"type": "boolean"},
+     "current_revision": {"type": "integer"},
+     "task": {
+      "type": "object",
+      "properties": {
+       "id": {"type": "string"},
+       "project_id": {"type": "string"},
+       "title": {"type": "string"},
+       "status": {"type": "string"},
+       "priority": {"type": "string"},
+       "assignee": {"type": "string"},
+       "estimate_pts": {"type": "integer"},
+       "due_date": {"type": "string"},
+       "sprint_id": {"type": "string"},
+       "updated_at": {"type": "string"},
+       "completed_on": {"type": "string"},
+       "tags": {"type": "array", "maxItems": 2048, "items": {"type": "string"}},
+       "depends_on": {"type": "array", "maxItems": 2048, "items": {"type": "string"}},
+       "blocked_by": {"type": "array", "maxItems": 2048, "items": {"type": "string"}},
+       "description": {"type": "string"}
+      },
+      "additionalProperties": false
+     },
+     "task_id": {"type": "string"},
+     "deleted": {"type": "boolean"},
+     "revision": {"type": "integer"}
+    },
+    "additionalProperties": false,
+    "required": ["ok"]
+   }
+  },
+  {
+   "name": "task_list",
+   "description": "Query tasks by status, priority, assignee, tag, sprint, due state or text. Pass task_id for the full description.",
+   "handler": "python",
+   "permissions": ["data.read"],
+   "input_schema": {
+    "type": "object",
+    "properties": {
+     "project_id": {"type": "string", "maxLength": 8, "description": "Omit to search every project."},
+     "task_id": {"type": "string", "maxLength": 24},
+     "status": {"type": "string", "enum": ["backlog", "todo", "in_progress", "review", "done", "blocked"]},
+     "priority": {"type": "string", "enum": ["urgent", "high", "medium", "low"]},
+     "assignee": {"type": "string", "maxLength": 60},
+     "tag": {"type": "string", "maxLength": 32},
+     "sprint_id": {"type": "string", "maxLength": 24},
+     "due": {"type": "string", "enum": ["overdue", "due_soon", "no_date"]},
+     "text": {"type": "string", "maxLength": 120},
+     "limit": {"type": "integer", "minimum": 1, "maximum": 200},
+     "offset": {"type": "integer", "minimum": 0, "maximum": 100000}
+    },
+    "additionalProperties": false
+   },
+   "output_schema": {
+    "type": "object",
+    "properties": {
+     "ok": {"type": "boolean"},
+     "error": {
+      "type": "object",
+      "properties": {"code": {"type": "string"}, "message": {"type": "string"}},
+      "additionalProperties": false
+     },
+     "truncated": {"type": "boolean"},
+     "current_revision": {"type": "integer"},
+     "tasks": {
+      "type": "array",
+      "maxItems": 2048,
+      "items": {
+       "type": "object",
+       "properties": {
+        "id": {"type": "string"},
+        "project_id": {"type": "string"},
+        "title": {"type": "string"},
+        "status": {"type": "string"},
+        "priority": {"type": "string"},
+        "assignee": {"type": "string"},
+        "estimate_pts": {"type": "integer"},
+        "due_date": {"type": "string"},
+        "sprint_id": {"type": "string"},
+        "updated_at": {"type": "string"},
+        "completed_on": {"type": "string"},
+        "tags": {"type": "array", "maxItems": 2048, "items": {"type": "string"}},
+        "depends_on": {"type": "array", "maxItems": 2048, "items": {"type": "string"}},
+        "blocked_by": {"type": "array", "maxItems": 2048, "items": {"type": "string"}},
+        "excerpt": {"type": "string"},
+        "description": {"type": "string"}
+       },
+       "additionalProperties": false
+      }
+     },
+     "total": {"type": "integer"},
+     "returned": {"type": "integer"},
+     "offset": {"type": "integer"},
+     "next_offset": {"type": "integer"},
+     "revision": {"type": "integer"}
+    },
+    "additionalProperties": false,
+    "required": ["ok"]
+   }
+  },
+  {
+   "name": "sprint_manage",
+   "description": "List, create, activate or close sprints, assign tasks, and report velocity and burndown.",
+   "handler": "python",
+   "permissions": ["data.read", "data.write"],
+   "input_schema": {
+    "type": "object",
+    "properties": {
+     "action": {"type": "string", "enum": ["list", "create", "activate", "close", "assign", "unassign", "report"]},
+     "project_id": {
+      "type": "string",
+      "maxLength": 8,
+      "description": "Project key, e.g. RCK. Defaults to the active project."
+     },
+     "sprint_id": {"type": "string", "maxLength": 24},
+     "name": {"type": "string", "maxLength": 80},
+     "goal": {"type": "string", "maxLength": 300},
+     "start_date": {"type": "string", "maxLength": 10, "description": "YYYY-MM-DD, or empty to clear."},
+     "end_date": {"type": "string", "maxLength": 10, "description": "YYYY-MM-DD, or empty to clear."},
+     "task_ids": {"type": "array", "maxItems": 200, "items": {"type": "string", "maxLength": 24}},
+     "activate": {"type": "boolean"},
+     "actor": {"type": "string", "maxLength": 40, "description": "Who is acting, e.g. human or a role name."},
+     "expected_revision": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 1000000000,
+      "description": "Revision you last read; stale values are rejected."
+     }
+    },
+    "additionalProperties": false,
+    "required": ["action"]
+   },
+   "output_schema": {
+    "type": "object",
+    "properties": {
+     "ok": {"type": "boolean"},
+     "error": {
+      "type": "object",
+      "properties": {"code": {"type": "string"}, "message": {"type": "string"}},
+      "additionalProperties": false
+     },
+     "truncated": {"type": "boolean"},
+     "current_revision": {"type": "integer"},
+     "sprints": {
+      "type": "array",
+      "maxItems": 2048,
+      "items": {
+       "type": "object",
+       "properties": {
+        "sprint_id": {"type": "string"},
+        "name": {"type": "string"},
+        "goal": {"type": "string"},
+        "status": {"type": "string"},
+        "start_date": {"type": "string"},
+        "end_date": {"type": "string"},
+        "committed_pts": {"type": "integer"},
+        "completed_pts": {"type": "integer"},
+        "task_count": {"type": "integer"}
+       },
+       "additionalProperties": false
+      }
+     },
+     "sprint": {
+      "type": "object",
+      "properties": {
+       "sprint_id": {"type": "string"},
+       "name": {"type": "string"},
+       "goal": {"type": "string"},
+       "status": {"type": "string"},
+       "start_date": {"type": "string"},
+       "end_date": {"type": "string"},
+       "committed_pts": {"type": "integer"},
+       "completed_pts": {"type": "integer"},
+       "task_count": {"type": "integer"}
+      },
+      "additionalProperties": false
+     },
+     "burndown": {
+      "type": "array",
+      "maxItems": 2048,
+      "items": {
+       "type": "object",
+       "properties": {"date": {"type": "string"}, "ideal": {"type": "number"}, "remaining": {"type": "integer"}},
+       "additionalProperties": false
+      }
+     },
+     "carried_over": {"type": "array", "maxItems": 2048, "items": {"type": "string"}},
+     "velocity": {
+      "type": "object",
+      "properties": {
+       "average_completed_pts": {"type": "number"},
+       "closed_sprints": {"type": "integer"},
+       "history": {
+        "type": "array",
+        "maxItems": 2048,
+        "items": {
+         "type": "object",
+         "properties": {
+          "sprint_id": {"type": "string"},
+          "name": {"type": "string"},
+          "committed_pts": {"type": "integer"},
+          "completed_pts": {"type": "integer"}
+         },
+         "additionalProperties": false
+        }
+       }
+      },
+      "additionalProperties": false
+     },
+     "revision": {"type": "integer"}
+    },
+    "additionalProperties": false,
+    "required": ["ok"]
+   }
+  },
+  {
+   "name": "daily_standup",
+   "description": "Daily brief: completed, in progress, blocked, due soon, plus a Markdown summary.",
+   "handler": "python",
+   "permissions": ["data.read"],
+   "input_schema": {
+    "type": "object",
+    "properties": {
+     "project_id": {
+      "type": "string",
+      "maxLength": 8,
+      "description": "Project key, e.g. RCK. Defaults to the active project."
+     },
+     "since_days": {"type": "integer", "minimum": 0, "maximum": 30}
+    },
+    "additionalProperties": false
+   },
+   "output_schema": {
+    "type": "object",
+    "properties": {
+     "ok": {"type": "boolean"},
+     "error": {
+      "type": "object",
+      "properties": {"code": {"type": "string"}, "message": {"type": "string"}},
+      "additionalProperties": false
+     },
+     "truncated": {"type": "boolean"},
+     "current_revision": {"type": "integer"},
+     "project_id": {"type": "string"},
+     "date": {"type": "string"},
+     "completed_recently": {
+      "type": "array",
+      "maxItems": 2048,
+      "items": {
+       "type": "object",
+       "properties": {
+        "id": {"type": "string"},
+        "title": {"type": "string"},
+        "status": {"type": "string"},
+        "priority": {"type": "string"},
+        "assignee": {"type": "string"},
+        "due_date": {"type": "string"},
+        "waiting_on": {"type": "array", "maxItems": 2048, "items": {"type": "string"}}
+       },
+       "additionalProperties": false
+      }
+     },
+     "in_progress": {
+      "type": "array",
+      "maxItems": 2048,
+      "items": {
+       "type": "object",
+       "properties": {
+        "id": {"type": "string"},
+        "title": {"type": "string"},
+        "status": {"type": "string"},
+        "priority": {"type": "string"},
+        "assignee": {"type": "string"},
+        "due_date": {"type": "string"},
+        "waiting_on": {"type": "array", "maxItems": 2048, "items": {"type": "string"}}
+       },
+       "additionalProperties": false
+      }
+     },
+     "blocked": {
+      "type": "array",
+      "maxItems": 2048,
+      "items": {
+       "type": "object",
+       "properties": {
+        "id": {"type": "string"},
+        "title": {"type": "string"},
+        "status": {"type": "string"},
+        "priority": {"type": "string"},
+        "assignee": {"type": "string"},
+        "due_date": {"type": "string"},
+        "waiting_on": {"type": "array", "maxItems": 2048, "items": {"type": "string"}}
+       },
+       "additionalProperties": false
+      }
+     },
+     "due_soon": {
+      "type": "array",
+      "maxItems": 2048,
+      "items": {
+       "type": "object",
+       "properties": {
+        "id": {"type": "string"},
+        "title": {"type": "string"},
+        "status": {"type": "string"},
+        "priority": {"type": "string"},
+        "assignee": {"type": "string"},
+        "due_date": {"type": "string"},
+        "waiting_on": {"type": "array", "maxItems": 2048, "items": {"type": "string"}}
+       },
+       "additionalProperties": false
+      }
+     },
+     "markdown": {"type": "string", "maxLength": 36000},
+     "revision": {"type": "integer"}
+    },
+    "additionalProperties": false,
+    "required": ["ok"]
+   }
+  },
+  {
+   "name": "timebox_log",
+   "description": "Log a focus session (omit minutes to only read) and return daily and weekly totals.",
+   "handler": "python",
+   "permissions": ["data.read", "data.write"],
+   "input_schema": {
+    "type": "object",
+    "properties": {
+     "project_id": {
+      "type": "string",
+      "maxLength": 8,
+      "description": "Project key, e.g. RCK. Defaults to the active project."
+     },
+     "task_id": {"type": "string", "maxLength": 24},
+     "minutes": {"type": "integer", "minimum": 1, "maximum": 600},
+     "note": {"type": "string", "maxLength": 300},
+     "actor": {"type": "string", "maxLength": 40, "description": "Who is acting, e.g. human or a role name."},
+     "expected_revision": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 1000000000,
+      "description": "Revision you last read; stale values are rejected."
+     }
+    },
+    "additionalProperties": false
+   },
+   "output_schema": {
+    "type": "object",
+    "properties": {
+     "ok": {"type": "boolean"},
+     "error": {
+      "type": "object",
+      "properties": {"code": {"type": "string"}, "message": {"type": "string"}},
+      "additionalProperties": false
+     },
+     "truncated": {"type": "boolean"},
+     "current_revision": {"type": "integer"},
+     "logged_id": {"type": "integer"},
+     "today_minutes": {"type": "integer"},
+     "week_minutes": {"type": "integer"},
+     "by_day": {
+      "type": "array",
+      "maxItems": 2048,
+      "items": {
+       "type": "object",
+       "properties": {"day": {"type": "string"}, "minutes": {"type": "integer"}},
+       "additionalProperties": false
+      }
+     },
+     "by_task": {
+      "type": "array",
+      "maxItems": 2048,
+      "items": {
+       "type": "object",
+       "properties": {"task_id": {"type": "string"}, "minutes": {"type": "integer"}},
+       "additionalProperties": false
+      }
+     },
+     "by_actor": {
+      "type": "array",
+      "maxItems": 2048,
+      "items": {
+       "type": "object",
+       "properties": {"actor": {"type": "string"}, "minutes": {"type": "integer"}},
+       "additionalProperties": false
+      }
+     },
+     "recent": {
+      "type": "array",
+      "maxItems": 2048,
+      "items": {
+       "type": "object",
+       "properties": {
+        "timebox_id": {"type": "integer"},
+        "task_id": {"type": "string"},
+        "minutes": {"type": "integer"},
+        "note": {"type": "string"},
+        "actor": {"type": "string"},
+        "day": {"type": "string"},
+        "logged_at": {"type": "string"}
+       },
+       "additionalProperties": false
+      }
+     },
+     "revision": {"type": "integer"}
+    },
+    "additionalProperties": false,
+    "required": ["ok"]
+   }
+  },
+  {
+   "name": "okr_manage",
+   "description": "List, create, update or delete Objectives and measurable Key Results with auto progress.",
+   "handler": "python",
+   "permissions": ["data.read", "data.write"],
+   "input_schema": {
+    "type": "object",
+    "properties": {
+     "action": {
+      "type": "string",
+      "enum": [
+       "list",
+       "create_objective",
+       "update_objective",
+       "delete_objective",
+       "add_key_result",
+       "update_key_result",
+       "delete_key_result"
+      ]
+     },
+     "project_id": {
+      "type": "string",
+      "maxLength": 8,
+      "description": "Project key, e.g. RCK. Defaults to the active project."
+     },
+     "objective_id": {"type": "string", "maxLength": 24},
+     "key_result_id": {"type": "string", "maxLength": 32},
+     "description": {"type": "string", "maxLength": 1000},
+     "period": {"type": "string", "maxLength": 40},
+     "title": {"type": "string", "maxLength": 160},
+     "start_value": {"type": "number", "minimum": -1000000000000.0, "maximum": 1000000000000.0},
+     "current_value": {"type": "number", "minimum": -1000000000000.0, "maximum": 1000000000000.0},
+     "target_value": {"type": "number", "minimum": -1000000000000.0, "maximum": 1000000000000.0},
+     "unit": {"type": "string", "maxLength": 20},
+     "key_results": {
+      "type": "array",
+      "maxItems": 10,
+      "items": {
+       "type": "object",
+       "properties": {
+        "title": {"type": "string", "maxLength": 160},
+        "start_value": {"type": "number", "minimum": -1000000000000.0, "maximum": 1000000000000.0},
+        "current_value": {"type": "number", "minimum": -1000000000000.0, "maximum": 1000000000000.0},
+        "target_value": {"type": "number", "minimum": -1000000000000.0, "maximum": 1000000000000.0},
+        "unit": {"type": "string", "maxLength": 20}
+       },
+       "additionalProperties": false,
+       "required": ["title", "target_value"]
+      }
+     },
+     "actor": {"type": "string", "maxLength": 40, "description": "Who is acting, e.g. human or a role name."},
+     "expected_revision": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 1000000000,
+      "description": "Revision you last read; stale values are rejected."
+     }
+    },
+    "additionalProperties": false,
+    "required": ["action"]
+   },
+   "output_schema": {
+    "type": "object",
+    "properties": {
+     "ok": {"type": "boolean"},
+     "error": {
+      "type": "object",
+      "properties": {"code": {"type": "string"}, "message": {"type": "string"}},
+      "additionalProperties": false
+     },
+     "truncated": {"type": "boolean"},
+     "current_revision": {"type": "integer"},
+     "objectives": {
+      "type": "array",
+      "maxItems": 2048,
+      "items": {
+       "type": "object",
+       "properties": {
+        "objective_id": {"type": "string"},
+        "title": {"type": "string"},
+        "description": {"type": "string"},
+        "period": {"type": "string"},
+        "progress_pct": {"type": "number"},
+        "key_results": {
+         "type": "array",
+         "maxItems": 2048,
+         "items": {
+          "type": "object",
+          "properties": {
+           "key_result_id": {"type": "string"},
+           "title": {"type": "string"},
+           "start_value": {"type": "number"},
+           "current_value": {"type": "number"},
+           "target_value": {"type": "number"},
+           "unit": {"type": "string"},
+           "progress_pct": {"type": "number"}
+          },
+          "additionalProperties": false
+         }
+        }
+       },
+       "additionalProperties": false
+      }
+     },
+     "changed_id": {"type": "string"},
+     "revision": {"type": "integer"}
+    },
+    "additionalProperties": false,
+    "required": ["ok"]
+   }
+  },
+  {
+   "name": "dependency_audit",
+   "description": "Find dependency cycles, tasks waiting on predecessors, overdue critical work and imbalance.",
+   "handler": "python",
+   "permissions": ["data.read"],
+   "input_schema": {
+    "type": "object",
+    "properties": {
+     "project_id": {
+      "type": "string",
+      "maxLength": 8,
+      "description": "Project key, e.g. RCK. Defaults to the active project."
+     }
+    },
+    "additionalProperties": false
+   },
+   "output_schema": {
+    "type": "object",
+    "properties": {
+     "ok": {"type": "boolean"},
+     "error": {
+      "type": "object",
+      "properties": {"code": {"type": "string"}, "message": {"type": "string"}},
+      "additionalProperties": false
+     },
+     "truncated": {"type": "boolean"},
+     "current_revision": {"type": "integer"},
+     "project_id": {"type": "string"},
+     "cycles": {
+      "type": "array",
+      "maxItems": 2048,
+      "items": {
+       "type": "object",
+       "properties": {"task_ids": {"type": "array", "maxItems": 2048, "items": {"type": "string"}}},
+       "additionalProperties": false
+      }
+     },
+     "blocked_by_predecessors": {
+      "type": "array",
+      "maxItems": 2048,
+      "items": {
+       "type": "object",
+       "properties": {
+        "task_id": {"type": "string"},
+        "title": {"type": "string"},
+        "status": {"type": "string"},
+        "waiting_on": {"type": "array", "maxItems": 2048, "items": {"type": "string"}}
+       },
+       "additionalProperties": false
+      }
+     },
+     "overdue_critical": {
+      "type": "array",
+      "maxItems": 2048,
+      "items": {
+       "type": "object",
+       "properties": {
+        "id": {"type": "string"},
+        "title": {"type": "string"},
+        "status": {"type": "string"},
+        "priority": {"type": "string"},
+        "assignee": {"type": "string"},
+        "due_date": {"type": "string"},
+        "waiting_on": {"type": "array", "maxItems": 2048, "items": {"type": "string"}}
+       },
+       "additionalProperties": false
+      }
+     },
+     "workload": {
+      "type": "array",
+      "maxItems": 2048,
+      "items": {
+       "type": "object",
+       "properties": {"assignee": {"type": "string"}, "open_tasks": {"type": "integer"}, "open_pts": {"type": "integer"}},
+       "additionalProperties": false
+      }
+     },
+     "imbalance_flagged": {"type": "boolean"},
+     "imbalance_message": {"type": "string"},
+     "unassigned_open": {"type": "integer"},
+     "risk_count": {"type": "integer"},
+     "healthy": {"type": "boolean"},
+     "revision": {"type": "integer"}
+    },
+    "additionalProperties": false,
+    "required": ["ok"]
+   }
+  },
+  {
+   "name": "export_report",
+   "description": "Export a Markdown brief, CSV task table or HTML dashboard, inline or to the app exports folder.",
+   "handler": "python",
+   "permissions": ["data.read", "workspace.write"],
+   "input_schema": {
+    "type": "object",
+    "properties": {
+     "project_id": {
+      "type": "string",
+      "maxLength": 8,
+      "description": "Project key, e.g. RCK. Defaults to the active project."
+     },
+     "format": {"type": "string", "enum": ["markdown", "csv", "html"]},
+     "destination": {"type": "string", "enum": ["inline", "file"]},
+     "filename": {"type": "string", "maxLength": 96, "description": "Plain file name, no folders."},
+     "overwrite": {"type": "boolean"}
+    },
+    "additionalProperties": false
+   },
+   "output_schema": {
+    "type": "object",
+    "properties": {
+     "ok": {"type": "boolean"},
+     "error": {
+      "type": "object",
+      "properties": {"code": {"type": "string"}, "message": {"type": "string"}},
+      "additionalProperties": false
+     },
+     "truncated": {"type": "boolean"},
+     "current_revision": {"type": "integer"},
+     "project_id": {"type": "string"},
+     "format": {"type": "string"},
+     "media_type": {"type": "string"},
+     "destination": {"type": "string"},
+     "bytes": {"type": "integer"},
+     "content": {"type": "string", "maxLength": 36000},
+     "path": {"type": "string"},
+     "title": {"type": "string"},
+     "revision": {"type": "integer"}
+    },
+    "additionalProperties": false,
+    "required": ["ok"]
+   }
+  },
+  {
+   "name": "session_state",
+   "description": "Read or update the shared view, selection and activity log used by the UI and agents.",
+   "handler": "python",
+   "permissions": ["data.read", "data.write"],
+   "input_schema": {
+    "type": "object",
+    "properties": {
+     "action": {"type": "string", "enum": ["get", "update", "clear_activity"]},
+     "active_project_id": {"type": "string", "maxLength": 8},
+     "active_view": {"type": "string", "enum": ["board", "sprint", "okrs", "ops"]},
+     "active_id": {"type": "string", "maxLength": 32},
+     "note": {"type": "string", "maxLength": 200},
+     "limit": {"type": "integer", "minimum": 0, "maximum": 100},
+     "actor": {"type": "string", "maxLength": 40, "description": "Who is acting, e.g. human or a role name."},
+     "expected_revision": {"type": "integer", "minimum": 1, "maximum": 1000000000, "description": "Session revision."}
+    },
+    "additionalProperties": false
+   },
+   "output_schema": {
+    "type": "object",
+    "properties": {
+     "ok": {"type": "boolean"},
+     "error": {
+      "type": "object",
+      "properties": {"code": {"type": "string"}, "message": {"type": "string"}},
+      "additionalProperties": false
+     },
+     "truncated": {"type": "boolean"},
+     "current_revision": {"type": "integer"},
+     "revision": {"type": "integer"},
+     "workspace_revision": {"type": "integer"},
+     "active_project_id": {"type": "string"},
+     "active_view": {"type": "string"},
+     "active_id": {"type": "string"},
+     "actor": {"type": "string"},
+     "activity": {
+      "type": "array",
+      "maxItems": 2048,
+      "items": {
+       "type": "object",
+       "properties": {
+        "at": {"type": "string"},
+        "actor": {"type": "string"},
+        "action": {"type": "string"},
+        "detail": {"type": "string"}
+       },
+       "additionalProperties": false
+      }
+     }
+    },
+    "additionalProperties": false,
+    "required": ["ok"]
+   }
+  },
+  {
+   "name": "preflight",
+   "description": "Check storage health, project, task and sprint totals, and audit readiness.",
+   "handler": "python",
+   "permissions": ["data.read"],
+   "input_schema": {"type": "object", "properties": {}, "additionalProperties": false},
+   "output_schema": {
+    "type": "object",
+    "properties": {
+     "ok": {"type": "boolean"},
+     "error": {
+      "type": "object",
+      "properties": {"code": {"type": "string"}, "message": {"type": "string"}},
+      "additionalProperties": false
+     },
+     "truncated": {"type": "boolean"},
+     "current_revision": {"type": "integer"},
+     "storage_ok": {"type": "boolean"},
+     "journal_mode": {"type": "string"},
+     "cycle_count": {"type": "integer"},
+     "audit_ready": {"type": "boolean"},
+     "today": {"type": "string"},
+     "workspace_revision": {"type": "integer"},
+     "totals": {
+      "type": "object",
+      "properties": {
+       "projects": {"type": "integer"},
+       "tasks": {"type": "integer"},
+       "open_tasks": {"type": "integer"},
+       "sprints": {"type": "integer"},
+       "objectives": {"type": "integer"},
+       "timeboxes": {"type": "integer"}
+      },
+      "additionalProperties": false
+     }
+    },
+    "additionalProperties": false,
+    "required": ["ok"]
+   }
+  }
+ ],
+ "source": {"kind": "local"}
+}
