@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import re
 import sqlite3
+import time
 from contextlib import contextmanager
 from datetime import date, datetime, timezone
 from pathlib import Path
@@ -128,9 +129,24 @@ def workspace_revision(conn: sqlite3.Connection) -> int:
     return int(meta_get(conn, "workspace_revision", "1"))
 
 
+def bump_host_state_revision(conn: sqlite3.Connection) -> None:
+    cols = {row[1] for row in conn.execute("PRAGMA table_info(app_state)")}
+    if "state_revision" not in cols:
+        return
+    where = " WHERE id = 1" if "id" in cols else ""
+    if "updated_at_ns" in cols:
+        conn.execute(
+            f"UPDATE app_state SET state_revision = state_revision + 1, updated_at_ns = ?{where}",
+            (time.time_ns(),),
+        )
+    else:
+        conn.execute(f"UPDATE app_state SET state_revision = state_revision + 1{where}")
+
+
 def bump_workspace(conn: sqlite3.Connection) -> int:
     revision = workspace_revision(conn) + 1
     meta_set(conn, "workspace_revision", revision)
+    bump_host_state_revision(conn)
     return revision
 
 

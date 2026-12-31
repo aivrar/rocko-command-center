@@ -11,7 +11,7 @@
 
 ## Overview
 
-**Rocko Command Center** (`v0.1.0`) is an MIT-licensed, zero-bloat Tier 2 [**Agent Rocko**](https://github.com/aivrar/AgentRocko) app designed for human + agent daily operations co-driving inside Agent Rocko's sandboxed Canvas.
+**Rocko Command Center** (`v0.1.1`) is an MIT-licensed, zero-bloat Tier 2 [**Agent Rocko**](https://github.com/aivrar/AgentRocko) app designed for human + agent daily operations co-driving inside Agent Rocko's sandboxed Canvas.
 
 - **Zero External Dependencies:** Pure Python 3.14 standard library backend (`requirements: []`, `isolate_from_shared: true`) and vanilla ES-module Canvas UI (`ui/`) — works completely offline with zero npm, pip, or CDN downloads.
 - **Four Focused Operations Views:**

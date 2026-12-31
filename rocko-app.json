@@ -2,7 +2,7 @@
  "schema_version": 1,
  "app_id": "rocko-command-center",
  "name": "Rocko Command Center",
- "version": "0.1.0",
+ "version": "0.1.1",
  "description": "Keyboard-first daily operations HQ: projects, Kanban, sprints, OKRs, focus timeboxes, dependency audits and standup digests.",
  "tier": 2,
  "uses_rocko_components": [],

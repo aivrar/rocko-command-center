@@ -191,19 +191,41 @@ app.render = () => {
   if (focusKey) document.querySelector(`[data-focus="${CSS.escape(focusKey)}"]`)?.focus({ preventScroll: true });
 };
 
-/** Publish view state so agents can follow along; failures here never block the UI. */
+/** Publish view state so agents can follow along; coalesced behind in-flight load/refresh. */
 let publishing = Promise.resolve();
+let publishQueued = false;
+let publishInFlight = false;
 function publish() {
   if (app.demo || !app.data || !app.session) return;
-  const state = { active_project_id: app.projectId, active_view: app.view, active_id: app.selectedId };
+  if (publishQueued) return;
+  publishQueued = true;
   publishing = publishing.then(async () => {
-    if (state.active_project_id !== app.projectId || state.active_view !== app.view || state.active_id !== app.selectedId) return;
-    app.session = await app.api('session_state', {
-      ...state, action: 'update', expected_revision: app.session.revision, actor: 'human',
-    });
+    publishQueued = false;
+    while (refreshing) {
+      try { await refreshing.done; } catch { /* handled by refresh */ }
+    }
+    if (app.demo || !app.data || !app.session) return;
+    const state = { active_project_id: app.projectId, active_view: app.view, active_id: app.selectedId };
+    if (
+      app.session.active_project_id === state.active_project_id &&
+      app.session.active_view === state.active_view &&
+      app.session.active_id === state.active_id
+    ) {
+      return;
+    }
+    publishInFlight = true;
+    try {
+      app.session = await app.api('session_state', {
+        ...state, action: 'update', expected_revision: app.session.revision, actor: 'human',
+      });
+    } finally {
+      publishInFlight = false;
+    }
   }).catch(async (err) => {
+    publishQueued = false;
+    publishInFlight = false;
     if (err.isRevisionConflict) await app.refresh();
-    app.fail(err);
+    else app.fail(err);
   });
 }
 
@@ -253,7 +275,6 @@ app.openTask = async (taskId) => {
   if (taskId) app.select(taskId);
   try {
     await taskDialog(app, taskId);
-    publish();
   } catch (err) {
     app.fail(err);
   }
@@ -346,7 +367,7 @@ function onKey(event) {
 
 /** The host reports changes; reload only when the workspace really moved. */
 async function syncFromHost() {
-  if (app.demo || refreshing || $('dialog').open || Date.now() - lastInvokeAt < 1500) return;
+  if (app.demo || refreshing || publishInFlight || $('dialog').open || Date.now() - lastInvokeAt < 1500) return;
   if (document.activeElement.matches('input, textarea, select')) return;
   try {
     const session = await app.api('session_state', { action: 'get', limit: 12 });

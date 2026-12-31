@@ -36,14 +36,18 @@ def _brief(task: dict) -> dict:
             "waiting_on": task["blocked_by"]}
 
 
+def _md_esc(value: object) -> str:
+    return html.escape(str(value or ""), quote=False)
+
+
 def _line(task: dict) -> str:
-    bits = [f"- **{task['id']}** {task['title']}"]
+    bits = [f"- **{_md_esc(task['id'])}** {_md_esc(task['title'])}"]
     if task["assignee"]:
-        bits.append(f"— {task['assignee']}")
+        bits.append(f"— {_md_esc(task['assignee'])}")
     if task["due_date"]:
-        bits.append(f"(due {task['due_date']})")
+        bits.append(f"(due {_md_esc(task['due_date'])})")
     if task["blocked_by"]:
-        bits.append(f"[waiting on {', '.join(task['blocked_by'])}]")
+        bits.append(f"[waiting on {', '.join(_md_esc(b) for b in task['blocked_by'])}]")
     return " ".join(bits)
 
 
@@ -59,7 +63,7 @@ def standup_data(conn, project, since_days: int) -> dict:
                     or t["blocked_by"]],
         "due_soon": [t for t in tasks if t["status"] != "done" and t["due_date"] and t["due_date"] <= soon],
     }
-    lines = [f"# Standup — {project['name']} ({day.isoformat()})"]
+    lines = [f"# Standup — {_md_esc(project['name'])} ({day.isoformat()})"]
     headings = (("completed_recently", f"Completed (last {since_days} days)"), ("in_progress", "In progress"),
                 ("blocked", "Blocked"), ("due_soon", "Due soon or overdue"))
     for key, heading in headings:
@@ -215,10 +219,10 @@ def _csv(tasks: list[dict]) -> str:
 
 
 def _markdown(project, tasks: list[dict], sprints: list[dict], objectives: list[dict]) -> str:
-    lines = [f"# {project['name']} — sprint brief", "", f"Generated {today().isoformat()}."]
+    lines = [f"# {_md_esc(project['name'])} — sprint brief", "", f"Generated {today().isoformat()}."]
     active = next((s for s in sprints if s["status"] == "active"), None)
     if active:
-        lines += ["", f"## {active['name']}", "", active["goal"], "",
+        lines += ["", f"## {_md_esc(active['name'])}", "", _md_esc(active["goal"]), "",
                   f"{active['start_date']} to {active['end_date']} · "
                   f"{active['completed_pts']}/{active['committed_pts']} points complete"]
     scope = [t for t in tasks if t["sprint_id"] == active["sprint_id"]] if active else tasks
@@ -229,8 +233,8 @@ def _markdown(project, tasks: list[dict], sprints: list[dict], objectives: list[
     if objectives:
         lines += ["", "## Objectives"]
         for obj in objectives:
-            lines.append(f"- **{obj['title']}** — {obj['progress_pct']}%")
-            lines += [f"  - {kr['title']}: {kr['current_value']:g} / {kr['target_value']:g} {kr['unit']}".rstrip()
+            lines.append(f"- **{_md_esc(obj['title'])}** — {obj['progress_pct']}%")
+            lines += [f"  - {_md_esc(kr['title'])}: {kr['current_value']:g} / {kr['target_value']:g} {_md_esc(kr['unit'])}".rstrip()
                       for kr in obj["key_results"]]
     return "\n".join(lines) + "\n"
 

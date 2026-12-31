@@ -1,4 +1,4 @@
-"""Comprehensive test suite for Rocko Command Center (v0.1.0)."""
+"""Comprehensive test suite for Rocko Command Center (v0.1.1)."""
 from __future__ import annotations
 
 import base64
@@ -180,7 +180,7 @@ def test_manifest_contract_and_handler_parity():
     assert manifest["schema_version"] == 1
     assert manifest["app_id"] == "rocko-command-center"
     assert re.fullmatch(r"^[a-z0-9][a-z0-9-]{1,63}$", manifest["app_id"])
-    assert manifest["version"] == "0.1.0"
+    assert manifest["version"] == "0.1.1"
     assert manifest["tier"] == 2
     assert manifest["uses_rocko_components"] == []
     assert manifest["isolate_from_shared"] is True
@@ -1332,3 +1332,104 @@ def test_keyboard_selection_and_filter_guard():
         press('Escape'); assert.equal(app.selectedId, '');
     """
     subprocess.run([node, "--input-type=module", "-e", script], cwd=ROOT, check=True)
+
+
+def test_markdown_reports_escape_html_metacharacters(tmp_path: Path):
+    proj = call_tool(tmp_path, "project_create", {"name": "Ops & <Core> Team", "key": "ESC"})
+    assert proj["ok"]
+    created = call_tool(
+        tmp_path,
+        "task_create",
+        {
+            "project_id": "ESC",
+            "title": "Fix <script> & >2s lag",
+            "status": "in_progress",
+            "assignee": "Dev <A&B>",
+        },
+    )
+    assert created["ok"]
+    sprint = call_tool(
+        tmp_path,
+        "sprint_manage",
+        {
+            "action": "create",
+            "project_id": "ESC",
+            "name": "Sprint <1> & Go",
+            "goal": "Keep latency < 50ms & error == 0",
+            "task_ids": [created["task"]["id"]],
+            "activate": True,
+        },
+    )
+    assert sprint["ok"]
+    okr = call_tool(
+        tmp_path,
+        "okr_manage",
+        {
+            "action": "create_objective",
+            "project_id": "ESC",
+            "title": "Zero <XSS> & Drift",
+            "key_results": [
+                {"title": "Latency < 100ms & steady", "start_value": 200, "current_value": 90, "target_value": 50, "unit": "<ms&p99>"}
+            ],
+        },
+    )
+    assert okr["ok"]
+
+    standup = call_tool(tmp_path, "daily_standup", {"project_id": "ESC"})
+    assert standup["ok"]
+    assert "<script>" not in standup["markdown"]
+    assert "Ops &amp; &lt;Core&gt; Team" in standup["markdown"]
+    assert "Fix &lt;script&gt; &amp; &gt;2s lag" in standup["markdown"]
+    assert "Dev &lt;A&amp;B&gt;" in standup["markdown"]
+
+    exported = call_tool(tmp_path, "export_report", {"project_id": "ESC", "format": "markdown", "destination": "inline"})
+    assert exported["ok"]
+    md = exported["content"]
+    assert "<script>" not in md and "<XSS>" not in md and "<ms&p99>" not in md
+    assert "Ops &amp; &lt;Core&gt; Team" in md
+    assert "Sprint &lt;1&gt; &amp; Go" in md
+    assert "Keep latency &lt; 50ms &amp; error == 0" in md
+    assert "Zero &lt;XSS&gt; &amp; Drift" in md
+    assert "&lt;ms&amp;p99&gt;" in md
+
+
+def test_host_app_state_revision_bumped_on_content_writes_only(tmp_path: Path):
+    db = tmp_path / "app.sqlite3"
+    con = sqlite3.connect(db)
+    try:
+        con.execute(
+            "CREATE TABLE app_state (id INTEGER PRIMARY KEY, state_json TEXT NOT NULL, "
+            "state_revision INTEGER NOT NULL DEFAULT 1, updated_at_ns INTEGER NOT NULL DEFAULT 0)"
+        )
+        con.execute("INSERT INTO app_state (id, state_json, state_revision, updated_at_ns) VALUES (1, '{}', 1, 0)")
+        con.commit()
+    finally:
+        con.close()
+
+    def host_rev() -> int:
+        c = sqlite3.connect(db)
+        try:
+            return c.execute("SELECT state_revision FROM app_state WHERE id = 1").fetchone()[0]
+        finally:
+            c.close()
+
+    # session_state update MUST NOT bump app_state.state_revision.
+    assert call_tool(tmp_path, "session_state", {"action": "update", "active_view": "ops"})["ok"]
+    assert host_rev() == 1
+
+    # Content writes MUST bump app_state.state_revision.
+    assert call_tool(tmp_path, "task_create", {"project_id": "RCK", "title": "Bump host rev"})["ok"]
+    assert host_rev() == 2
+    assert call_tool(tmp_path, "timebox_log", {"project_id": "RCK", "minutes": 15})["ok"]
+    assert host_rev() == 3
+
+
+def test_ui_publish_coalescing_and_no_eager_open_task_publish():
+    app_js = (UI_DIR / "app.js").read_text(encoding="utf-8")
+    # publish() must coalesce behind in-flight refreshing/load.
+    pub_fn = re.search(r"function publish\(\)\s*\{(.*?)\n\}", app_js, re.S)
+    assert pub_fn
+    assert "while (refreshing)" in pub_fn.group(1) and "publishQueued" in pub_fn.group(1)
+    # openTask() must NOT eagerly call publish() on modal open.
+    open_fn = re.search(r"app\.openTask\s*=\s*async\s*\(taskId\)\s*=>\s*\{(.*?)\n\};", app_js, re.S)
+    assert open_fn and "publish(" not in open_fn.group(1)
